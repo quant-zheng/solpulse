@@ -3,6 +3,10 @@
 
 ---
 
+![screenshot](assets/screenshot.png)
+
+---
+
 # SolPulse
 
 **Solana perpetual positioning radar.** CoinGecko gives you 1,200 raw funding rows.
