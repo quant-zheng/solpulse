@@ -1,0 +1,18 @@
+[Unit]
+Description=SolPulse - Solana perpetual positioning radar
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/solpulse
+ExecStart=/usr/bin/python3 /opt/solpulse/app.py
+Restart=on-failure
+RestartSec=3
+User=root
+EnvironmentFile=-/opt/solpulse/.env
+Environment=SOLPULSE_PORT=8090
+MemoryMax=250M
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

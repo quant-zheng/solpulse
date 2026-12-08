@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SolPulse — Solana perp positioning radar</title>
+<style>
+  :root{
+    --bg:#0a0b10;--panel:#11131c;--panel2:#171a26;--line:#232838;
+    --txt:#e9edf7;--dim:#8b93ab;--acc:#b78cff;--pos:#3ddc97;--neg:#ff5c6c;--warn:#f5c451;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;background:
+      radial-gradient(900px 500px at 12% -10%,rgba(183,140,255,.10),transparent 60%),
+      radial-gradient(700px 400px at 95% 0%,rgba(84,230,184,.07),transparent 60%),
+      var(--bg);
+    color:var(--txt);font-family:"Inter","Segoe UI",system-ui,sans-serif;min-height:100vh;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:34px 20px 70px}
+  header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;gap:14px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px}
+  .mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(140deg,var(--acc),#6f6bff);display:grid;place-items:center;font-weight:800;color:#12081f}
+  h1{margin:0;font-size:19px;letter-spacing:.2px}
+  .brand span{display:block;font-size:12px;color:var(--dim);margin-top:2px}
+  .meta{font-size:12.5px;color:var(--dim);display:flex;gap:16px;flex-wrap:wrap}
+  .meta b{color:var(--txt);font-weight:600}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th{
+    text-align:right;font-size:11px;letter-spacing:.9px;text-transform:uppercase;color:var(--dim);
+    font-weight:600;padding:14px 14px;border-bottom:1px solid var(--line);white-space:nowrap;
+  }
+  th:first-child,td:first-child{text-align:left}
+  td{padding:13px 14px;border-bottom:1px solid rgba(35,40,56,.6);text-align:right;font-variant-numeric:tabular-nums}
+  tbody tr{cursor:pointer;transition:background .12s}
+  tbody tr:hover{background:rgba(183,140,255,.05)}
+  .sym{font-weight:750;font-size:14.5px;letter-spacing:.3px}
+  .sub{font-size:11px;color:var(--dim);margin-top:2px}
+  .pos{color:var(--pos)} .neg{color:var(--neg)} .dim{color:var(--dim)}
+  .badge{
+    display:inline-block;font-size:11px;font-weight:700;letter-spacing:.6px;
+    padding:4px 9px;border-radius:999px;white-space:nowrap;
+  }
+  .b-crowded_long{color:var(--neg);background:rgba(255,92,108,.12)}
+  .b-crowded_short{color:var(--pos);background:rgba(61,220,151,.12)}
+  .b-venue_gap{color:var(--warn);background:rgba(245,196,81,.12)}
+  .b-oi_divergence{color:var(--warn);background:rgba(245,196,81,.10)}
+  .b-balanced{color:var(--dim);background:rgba(139,147,171,.10)}
+  .b-no_data{color:var(--dim);background:rgba(139,147,171,.08)}
+  .detail{background:var(--panel2);display:none}
+  .detail.open{display:table-row}
+  .detail td{padding:0;border-bottom:1px solid var(--line)}
+  .detail-inner{padding:16px 18px 20px}
+  .detail p{margin:0 0 14px;font-size:13px;color:var(--dim);line-height:1.6;max-width:760px}
+  .hist{margin:0 0 16px}
+  .hist svg{display:block}
+  .venues{width:100%;font-size:12.5px}
+  .venues th{text-align:right;padding:7px 10px;font-size:10px}
+  .venues th:first-child,.venues td:first-child{text-align:left}
+  .venues td{padding:7px 10px;border-bottom:1px solid rgba(35,40,56,.5)}
+  footer{margin-top:26px;font-size:12px;color:#5d6478;line-height:1.8}
+  .loading{padding:40px;text-align:center;color:var(--dim);font-size:14px}
+  .err{padding:24px;color:var(--neg);font-size:13px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:14px 16px}
+  .stat .k{font-size:10.5px;letter-spacing:.9px;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+  .stat .v{font-size:20px;font-weight:700;letter-spacing:-.3px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="mark">S</div>
+      <div>
+        <h1>SolPulse</h1>
+        <span>Solana perpetual positioning radar</span>
+      </div>
+    </div>
+    <div class="meta" id="meta"></div>
+  </header>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="card">
+    <table>
+      <thead>
+        <tr>
+          <th>Asset</th>
+          <th>Price</th>
+          <th>24h</th>
+          <th>Open interest</th>
+          <th>24h volume</th>
+          <th>Funding</th>
+          <th>Venue gap</th>
+          <th style="text-align:right">Signal</th>
+        </tr>
+      </thead>
+      <tbody id="rows">
+        <tr><td colspan="8" class="loading">Loading contracts from CoinGecko…</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <footer>
+    Funding is expressed as a percentage per funding interval; intervals differ by venue
+    (commonly 8h, some 1h or 4h). Open interest is summed across every unexpired contract
+    CoinGecko reports. "Venue gap" is the spread between the cheapest and most expensive
+    funding rate on the same asset — that gap is the arbitrage, not the level.<br />
+    Data: CoinGecko Analyst API · Built for the Long Tail hackathon.
+  </footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+
+function money(n) {
+  if (n == null) return "—";
+  if (n >= 1e9) return "$" + (n / 1e9).toFixed(2) + "B";
+  if (n >= 1e6) return "$" + (n / 1e6).toFixed(1) + "M";
+  if (n >= 1e3) return "$" + (n / 1e3).toFixed(0) + "K";
+  return "$" + n.toFixed(0);
+}
+function px(n) {
+  if (!n) return "—";
+  if (n >= 100) return "$" + n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+  if (n >= 1) return "$" + n.toFixed(3);
+  if (n >= 0.01) return "$" + n.toFixed(4);
+  return "$" + n.toPrecision(3);
+}
+function pct(n, d = 2) {
+  if (n == null) return "—";
+  return (n > 0 ? "+" : "") + n.toFixed(d) + "%";
+}
+function sign(n) { return n > 0 ? "pos" : n < 0 ? "neg" : "dim"; }
+
+function render(data) {
+  const meta = data.meta;
+  $("meta").innerHTML =
+    `<span><b>${meta.contracts}</b> contracts</span>` +
+    `<span><b>${meta.assets}</b> Solana assets</span>` +
+    `<span>updated <b>${meta.updated.replace("T", " ").replace("Z", "")} UTC</b></span>`;
+
+  const totalOI = data.assets.reduce((s, a) => s + a.oi_usd, 0);
+  const totalVol = data.assets.reduce((s, a) => s + a.volume_24h_usd, 0);
+  const byFunding = [...data.assets].sort((a, b) => a.funding - b.funding);
+  const low = byFunding[0] || { symbol: "—", funding: 0 };
+  const high = byFunding[byFunding.length - 1] || { symbol: "—", funding: 0 };
+  $("stats").innerHTML = `
+    <div class="stat"><div class="k">Solana open interest</div><div class="v">${money(totalOI)}</div></div>
+    <div class="stat"><div class="k">24h volume</div><div class="v">${money(totalVol)}</div></div>
+    <div class="stat"><div class="k">Most negative funding</div><div class="v ${low.funding < 0 ? "neg" : ""}">${low.symbol} ${low.funding.toFixed(4)}%</div></div>
+    <div class="stat"><div class="k">Most positive funding</div><div class="v ${high.funding > 0 ? "pos" : ""}">${high.symbol} ${high.funding > 0 ? "+" : ""}${high.funding.toFixed(4)}%</div></div>
+  `;
+
+  const rows = data.assets.map((a, i) => {
+    const sig = a.signal;
+    const detail = `
+      <tr class="detail" id="d${i}" data-coin="${a.coin_id}">
+        <td colspan="8">
+          <div class="detail-inner">
+            <p>${sig.detail}</p>
+            <div class="hist" id="h${i}"></div>
+            <table class="venues">
+              <thead><tr>
+                <th>Venue</th><th>Contract</th><th>Funding</th><th>Open interest</th>
+                <th>24h volume</th><th>Basis</th><th>Spread</th>
+              </tr></thead>
+              <tbody>
+                ${a.venues.map((v) => `<tr>
+                  <td>${v.exchange || "—"}</td>
+                  <td class="dim">${v.symbol || "—"}</td>
+                  <td class="${sign(v.funding)}">${v.funding.toFixed(4)}%</td>
+                  <td>${money(v.oi_usd)}</td>
+                  <td>${money(v.volume_usd)}</td>
+                  <td class="dim">${v.basis.toFixed(3)}</td>
+                  <td class="dim">${v.spread.toFixed(3)}</td>
+                </tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </td>
+      </tr>`;
+
+    return `
+      <tr data-row="${i}">
+        <td>
+          <div class="sym">${a.symbol}</div>
+          <div class="sub">${a.contracts} contract${a.contracts > 1 ? "s" : ""}</div>
+        </td>
+        <td>${px(a.price)}</td>
+        <td class="${sign(a.change_24h)}">${pct(a.change_24h)}</td>
+        <td>${money(a.oi_usd)}</td>
+        <td class="dim">${money(a.volume_24h_usd)}</td>
+        <td class="${sign(a.funding)}">${a.funding.toFixed(4)}%</td>
+        <td class="${a.dispersion >= 0.02 ? "pos" : "dim"}">${a.dispersion.toFixed(4)} pp</td>
+        <td><span class="badge b-${sig.code}">${sig.label}</span></td>
+      </tr>${detail}`;
+  }).join("");
+
+  $("rows").innerHTML = rows || `<tr><td colspan="8" class="loading">No Solana perp markets found.</td></tr>`;
+
+  document.querySelectorAll("tr[data-row]").forEach((tr) => {
+    tr.addEventListener("click", () => {
+      const d = document.getElementById("d" + tr.dataset.row);
+      const isOpen = d.classList.toggle("open");
+      if (isOpen) {
+        const hist = document.getElementById("h" + tr.dataset.row);
+        if (hist && !hist.dataset.loaded) {
+          hist.dataset.loaded = "1";
+          drawHistory(d.dataset.coin, hist);
+        }
+      }
+    });
+  });
+}
+
+async function drawHistory(coinId, el) {
+  try {
+    const r = await fetch("api/history?coin=" + encodeURIComponent(coinId), { cache: "no-store" });
+    const d = await r.json();
+    const pts = d.points || [];
+    if (pts.length < 3) {
+      el.innerHTML = '<span class="sub">Funding history builds as snapshots accumulate (every 5 min).</span>';
+      return;
+    }
+    const W = 900, H = 92;
+    const vals = pts.map((p) => p.funding);
+    const lo = Math.min(...vals), hi = Math.max(...vals);
+    const span = hi - lo || 1;
+    const step = W / (pts.length - 1);
+    const path = vals
+      .map((v, i) => `${i === 0 ? "M" : "L"}${(i * step).toFixed(1)},${(H - ((v - lo) / span) * (H - 8) - 4).toFixed(1)}`)
+      .join(" ");
+    const zeroY = H - ((0 - lo) / span) * (H - 8) - 4;
+    const first = vals[0], last = vals[vals.length - 1];
+    el.innerHTML = `
+      <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none">
+        ${zeroY >= 0 && zeroY <= H ? `<line x1="0" y1="${zeroY.toFixed(1)}" x2="${W}" y2="${zeroY.toFixed(1)}" stroke="#2a3044" stroke-width="1"/>` : ""}
+        <path d="${path}" fill="none" stroke="#b78cff" stroke-width="1.8" vector-effect="non-scaling-stroke"/>
+      </svg>
+      <div class="sub" style="margin-top:6px">
+        Funding, ${pts.length} snapshots · ${first.toFixed(4)}% → ${last.toFixed(4)}%
+        · range ${lo.toFixed(4)}% … ${hi.toFixed(4)}%
+      </div>`;
+  } catch (e) {
+    el.innerHTML = '<span class="sub">History unavailable.</span>';
+  }
+}
+
+async function load() {
+  try {
+    const r = await fetch("api/markets", { cache: "no-store" });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.detail || d.error || "failed");
+    render(d);
+  } catch (e) {
+    $("rows").innerHTML = `<tr><td colspan="8" class="err">Failed to load: ${e.message}</td></tr>`;
+  }
+}
+
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>
