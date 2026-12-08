@@ -1,3 +1,8 @@
+> **作品集项目** · 作者：郑汪洋（闲鱼「代码杂货铺」）
+> 承接 Python 脚本定制 / 数据采集 / Excel 报表 · [看作品集](https://github.com/quant-zheng)
+
+---
+
 # SolPulse
 
 **Solana perpetual positioning radar.** CoinGecko gives you 1,200 raw funding rows.
