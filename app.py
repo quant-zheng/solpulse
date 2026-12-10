@@ -82,6 +82,22 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(404, {"error": "no ui"})
             return
 
+        if path.startswith("/static/"):
+            rel = os.path.normpath(path[len("/static/"):]).replace("\\", "/")
+            if rel.startswith("..") or os.path.isabs(rel):
+                self._json(403, {"error": "forbidden"})
+                return
+            f = os.path.join(STATIC, rel)
+            if not os.path.isfile(f):
+                self._json(404, {"error": "not found"})
+                return
+            ext = os.path.splitext(f)[1].lower()
+            types = {".mp4": "video/mp4", ".png": "image/png", ".css": "text/css; charset=utf-8",
+                     ".js": "application/javascript; charset=utf-8"}
+            with open(f, "rb") as fh:
+                self._send(200, fh.read(), types.get(ext, "application/octet-stream"))
+            return
+
         self._json(404, {"error": "not found"})
 
 
