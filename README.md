@@ -109,8 +109,9 @@ GET /api/health
 
 ## Limitations
 
-- **Funding intervals differ by venue** (8h on most, 1h/4h on some). The rates are shown
-  as reported, per interval, not normalised to a common period.
+- **Funding intervals differ by venue** (8h on most, 1h/4h on some). Every rate is
+  normalised to an 8-hour equivalent before aggregation (`rate x 8 / interval`), using the
+  per-venue interval table in `engine.py`; venues not in the table are treated as 8h.
 - Open interest is exchange-reported and can lag or be missing on smaller venues.
 - The snapshot history starts when the service starts; it is not backfilled.
 - Signals are descriptive, not a strategy. They tell you what the positioning is — not
