@@ -82,13 +82,13 @@ def _signal(funding, dispersion, oi, change):
     if oi <= 0:
         return {"code": "no_data", "label": "No data", "detail": "No live contract."}
 
-    if funding >= 0.03:
+    if funding >= 0.02:
         return {"code": "crowded_long", "label": "Crowded long",
-                "detail": f"Longs pay {funding:.4f}% per interval. Positioning is stretched; "
+                "detail": f"Longs pay {funding:.4f}% per 8h equivalent. Positioning is stretched; "
                           "funding flips are where late longs get paid to leave."}
-    if funding <= -0.03:
+    if funding <= -0.02:
         return {"code": "crowded_short", "label": "Crowded short",
-                "detail": f"Shorts pay {abs(funding):.4f}% per interval. Squeeze fuel — "
+                "detail": f"Shorts pay {abs(funding):.4f}% per 8h equivalent. Squeeze fuel — "
                           "the crowd is already short."}
     if abs(dispersion) >= 0.02:
         return {"code": "venue_gap", "label": "Cross-venue gap",
@@ -100,6 +100,37 @@ def _signal(funding, dispersion, oi, change):
                           "to hold falling positions."}
     return {"code": "balanced", "label": "Balanced",
             "detail": f"Funding {funding:+.4f}% and no venue is an outlier."}
+
+
+# Funding intervals differ by venue (1h, 4h, 8h). Comparing raw rates across venues is
+# misleading, so every rate is normalised to an 8-hour equivalent:
+#     rate_8h = rate_per_interval * (8 / interval_hours)
+VENUE_INTERVAL_H = (
+    ("hyperliquid", 1.0), ("drift", 1.0), ("jupiter", 1.0), ("dydx", 1.0),
+    ("vertex", 1.0), ("paradex", 1.0), ("apex", 4.0),
+    ("binance", 8.0), ("bybit", 8.0), ("okx", 8.0), ("bitget", 8.0),
+    ("gate", 8.0), ("kucoin", 8.0), ("mexc", 8.0), ("htx", 8.0), ("huobi", 8.0),
+    ("bitmex", 8.0), ("deribit", 8.0), ("coinex", 8.0), ("phemex", 8.0),
+)
+NORMALISE_TO_H = 8.0
+
+
+def _venue_interval_h(row):
+    name = str(row.get("market") or row.get("exchange_id") or "").lower()
+    for key, hours in VENUE_INTERVAL_H:
+        if key in name:
+            return hours
+    return NORMALISE_TO_H
+
+
+def _funding_8h(row):
+    """Funding rate in percent, normalised to an 8-hour period.
+
+    CoinGecko already reports funding_rate in percent (0.01 = 0.01%), so there is no
+    further scaling here - only the interval normalisation.
+    """
+    rate_pct = _f(row.get("funding_rate"))
+    return rate_pct * (NORMALISE_TO_H / _venue_interval_h(row))
 
 
 def aggregate():
@@ -116,11 +147,13 @@ def aggregate():
         oi = sum(_f(r.get("open_interest")) for r in subs)
         vol = sum(_f(r.get("volume_24h")) for r in subs)
         if oi > 0:
-            funding = sum(_f(r.get("funding_rate")) * _f(r.get("open_interest")) for r in subs) / oi
+            funding = sum(_funding_8h(r) * _f(r.get("open_interest")) for r in subs) / oi
         else:
             funding = 0.0
 
-        frs = [_f(r.get("funding_rate")) for r in subs]
+        # CoinGecko reports funding_rate as a decimal fraction (0.0001 = 0.01%).
+        # Everything downstream — display, thresholds, history — works in percent.
+        frs = [_funding_8h(r) for r in subs]
         dispersion = (max(frs) - min(frs)) if frs else 0.0
         changes = [_f(r.get("price_percentage_change_24h")) for r in subs]
         change = sum(changes) / len(changes) if changes else 0.0
@@ -132,7 +165,9 @@ def aggregate():
                 {
                     "exchange": r.get("market") or r.get("exchange_id"),
                     "symbol": r.get("symbol"),
-                    "funding": _f(r.get("funding_rate")),
+                    "funding": _funding_8h(r),
+                    "funding_raw": _f(r.get("funding_rate")),
+                    "interval_h": _venue_interval_h(r),
                     "oi_usd": _f(r.get("open_interest")),
                     "volume_usd": _f(r.get("volume_24h")),
                     "price": _f(r.get("price")),
@@ -162,6 +197,9 @@ def aggregate():
             "funding_max": max(frs) if frs else 0.0,
             "dispersion": dispersion,
             "basis": basis,
+            "funding_normalised": "8h",
+            "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ",
+                                        time.gmtime(_cache["ts"] or time.time())),
             "signal": _signal(funding, dispersion, oi, change),
             "venues": venues,
         })
