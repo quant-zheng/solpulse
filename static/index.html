@@ -92,7 +92,7 @@
           <th>24h</th>
           <th>Open interest</th>
           <th>24h volume</th>
-          <th>Funding</th>
+          <th>Funding (8h)</th>
           <th>Venue gap</th>
           <th style="text-align:right">Signal</th>
         </tr>
@@ -104,8 +104,8 @@
   </div>
 
   <footer>
-    Funding is expressed as a percentage per funding interval; intervals differ by venue
-    (commonly 8h, some 1h or 4h). Open interest is summed across every unexpired contract
+    Funding is normalised to an <b>8-hour equivalent</b> so venues that settle every 1h, 4h
+    or 8h can be compared directly (rate × 8 / interval). Open interest is summed across every unexpired contract
     CoinGecko reports. "Venue gap" is the spread between the cheapest and most expensive
     funding rate on the same asset — that gap is the arbitrage, not the level.<br />
     Data: CoinGecko Analyst API · Built for the Long Tail hackathon.
