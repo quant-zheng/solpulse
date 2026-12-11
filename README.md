@@ -1,8 +1,3 @@
-> **作品集项目** · 作者：郑汪洋（闲鱼「代码杂货铺」）
-> 承接 Python 脚本定制 / 数据采集 / Excel 报表 · [看作品集](https://github.com/quant-zheng)
-
----
-
 ![screenshot](assets/screenshot.png)
 
 ---
@@ -13,7 +8,7 @@
 SolPulse gives you the conclusion: who is crowded, where the cross-venue gap is, and
 what it means for your next trade.
 
-Live: **http://47-85-60-231.sslip.io/pulse/**
+Live: **https://getsolscope.top/pulse/**
 
 Built for the [Long Tail hackathon](https://superteam.fun/earn/hackathon/long-tail)
 (Trading & Financial Markets track) by CoinGecko API × Superteam.
