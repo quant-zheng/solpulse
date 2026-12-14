@@ -48,16 +48,25 @@ invisible in any single-venue view.
 
 So the headline metric is dispersion, not the average.
 
-## Coverage (live)
+## Coverage (live, 2026-12-14)
 
 | Metric | Value |
 |---|---|
-| Contracts pulled | 1,200 unexpired perps |
-| Distinct assets | 141 |
-| Solana-ecosystem contracts | 51–54 |
-| Solana open interest | ~$3.6B |
-| Solana 24h volume | ~$16B |
+| Contracts pulled | 1,500 unexpired perps (the API caps at 15 pages × 100) |
+| Distinct assets | 189 |
+| Solana-ecosystem contracts | 54–56, across 7 assets |
+| SOL alone | 44 contracts · $2.99B open interest |
 | SOL venues tracked | 40+ |
+
+The seven assets are SOL, WIF, JUP, RENDER, KMNO, PUMP and TENSOR. That is not a
+shortlist we picked — it is the entire Solana-ecosystem subset of CoinGecko's perp
+universe. The other 182 assets are CEX majors (BTC, ETH, XRP…) and tokenised RWAs.
+Adding a coin that has no perp market would add a row with no venues, so the map in
+`engine.py` is limited to assets that actually have contracts.
+
+Including SOL itself, 54 of 1,500 unexpired contracts (3.6%) belong to the Solana
+ecosystem — but SOL alone carries 44 of them, which is why "SOL trades on 40+ venues"
+is the central fact of this product.
 
 ## Signals
 
@@ -88,6 +97,8 @@ The snapshot job is what makes the product compound: the longer it runs, the mor
 funding history the detail view has.
 
 ## Run it
+
+Zero third-party dependencies — nothing to `pip install`. Python 3.9+.
 
 ```bash
 COINGECKO_PRO_KEY=your_key python3 app.py
