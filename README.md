@@ -52,21 +52,26 @@ So the headline metric is dispersion, not the average.
 
 | Metric | Value |
 |---|---|
-| Contracts pulled | 1,500 unexpired perps (the API caps at 15 pages × 100) |
-| Distinct assets | 189 |
-| Solana-ecosystem contracts | 54–56, across 7 assets |
-| SOL alone | 44 contracts · $2.99B open interest |
+| What we pull | 60 pages of `/derivatives?include_tickers=unexpired`, deduplicated |
+| Solana contracts tracked | 183 live contracts |
+| Solana assets | 11 |
+| Solana open interest | $3.38B |
+| SOL alone | 81 contracts · $3.10B open interest |
 | SOL venues tracked | 40+ |
 
-The seven assets are SOL, WIF, JUP, RENDER, KMNO, PUMP and TENSOR. That is not a
-shortlist we picked — it is the entire Solana-ecosystem subset of CoinGecko's perp
-universe. The other 182 assets are CEX majors (BTC, ETH, XRP…) and tokenised RWAs.
-Adding a coin that has no perp market would add a row with no venues, so the map in
-`engine.py` is limited to assets that actually have contracts.
+The eleven assets are SOL, PUMP, JUP, WIF, RENDER, TENSOR, PYTH, KMNO, RAY, BONK and
+HNT. That is the entire Solana-ecosystem subset of the feed; the rest of it is CEX
+majors (BTC, ETH, XRP…) and tokenised RWAs. Adding a coin with no perp market would
+add a row with no venues, so the map in `engine.py` only lists assets that actually
+have contracts.
 
-Including SOL itself, 54 of 1,500 unexpired contracts (3.6%) belong to the Solana
-ecosystem — but SOL alone carries 44 of them, which is why "SOL trades on 40+ venues"
-is the central fact of this product.
+**Why 60 pages and not 15.** `/derivatives` pages at 100 rows with no documented page
+cap. The first build stopped at page 15 — 55 Solana contracts across 6 assets. Walking
+to 60 pages more than tripled that to 183 across 11. The feed keeps going past 60; each
+extra page is another 100 API calls per refresh, so 60 is where we chose to stop.
+
+SOL still dominates — 81 of 183 contracts — which is why "SOL trades on 40+ venues" is
+the central fact of this product.
 
 ## Signals
 
